@@ -121,6 +121,10 @@ async function waitForRateLimit() {
   lastTwitterRequest = Date.now();
 }
 
+function isTwitterDiscontinued(error) {
+  return error.response?.status === 410 && error.response.data?.code === 'service_discontinued';
+}
+
 // 搜索 Twitter
 async function searchTwitter(keyword) {
   const results = [];
@@ -165,6 +169,7 @@ async function searchTwitter(keyword) {
         }
       }
     } catch (searchError) {
+      if (isTwitterDiscontinued(searchError)) throw searchError;
       // 如果专门的搜索 API 不可用，尝试使用趋势搜索
       console.log('搜索 API 不可用，尝试趋势搜索...');
 
@@ -208,6 +213,8 @@ async function searchTwitter(keyword) {
     const errMsg = error.response?.data || error.message;
     console.log('❌ Twitter API 错误:', typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg).slice(0, 200));
 
+    // 整个服务已停用，不让示例推文进入关键词通知。
+    if (isTwitterDiscontinued(error)) return [];
     // 返回模拟的 Twitter 结果
     results.push(...getMockTwitterResults(keyword));
   }
@@ -250,6 +257,7 @@ async function getTwitterTrends() {
     }
   } catch (error) {
     console.log('Twitter 趋势获取失败:', error.response?.data || error.message);
+    if (isTwitterDiscontinued(error)) return [];
   }
 
   return trends.length > 0 ? trends : getMockTwitterTrends();
